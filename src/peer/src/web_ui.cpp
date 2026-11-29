@@ -122,8 +122,8 @@ button.btn-danger:hover { background: #7f1d1d; }
 
 /* Main layout: split */
 .main-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.torrents-pane { flex: 1; min-height: 180px; overflow-y: auto; }
-.torrents-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.torrents-pane { flex: 1; min-height: 180px; overflow: auto; }
+.torrents-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
 .torrents-table th { background: var(--bg-secondary); color: var(--text-muted); text-align: left; padding: 10px 14px; position: sticky; top: 0; border-bottom: 1px solid var(--border-color); font-weight: 600; }
 .torrents-table td { padding: 10px 14px; border-bottom: 1px solid rgba(75, 85, 99, 0.4); vertical-align: middle; }
 .torrents-table tr.selected { background: rgba(56, 189, 248, 0.15); }
@@ -140,7 +140,7 @@ button.btn-danger:hover { background: #7f1d1d; }
 .tab-btn { background: transparent; border: none; border-radius: 0; padding: 8px 18px; color: var(--text-muted); font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
 .tab-btn:hover { background: rgba(255,255,255,0.05); color: #fff; }
 .tab-btn.active { color: var(--accent-blue); border-bottom-color: var(--accent-blue); background: var(--bg-secondary); }
-.tab-content { flex: 1; padding: 12px; overflow-y: auto; }
+.tab-content { flex: 1; min-width: 0; padding: 12px; overflow: auto; }
 
 /* Piece Map */
 .piece-map { display: flex; flex-wrap: wrap; gap: 3px; max-height: 190px; overflow-y: auto; padding: 4px; }
@@ -166,6 +166,24 @@ button.btn-danger:hover { background: #7f1d1d; }
 .log-line.warn { color: var(--accent-yellow); }
 .log-line.err { color: var(--accent-red); }
 .log-line.ok { color: var(--accent-green); }
+
+@media (max-width: 720px) {
+  body { height: auto; min-height: 100vh; overflow-y: auto; overflow-x: hidden; }
+  header { align-items: flex-start; flex-direction: column; gap: 8px; padding: 10px 12px; }
+  .node-meta { flex-wrap: wrap; gap: 6px 12px; }
+  .toolbar { padding: 8px 12px; gap: 6px; }
+  .toolbar button { padding: 6px 9px; }
+  .toolbar span { margin-left: 0 !important; }
+  .stats-bar { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding: 10px 12px; }
+  .stat-card { padding: 8px 10px; }
+  .torrents-table { min-width: 600px; }
+  .torrents-pane .torrents-table th:nth-child(5),
+  .torrents-pane .torrents-table td:nth-child(5),
+  .torrents-pane .torrents-table th:nth-child(6),
+  .torrents-pane .torrents-table td:nth-child(6) { display: none; }
+  .detail-pane { height: 240px; min-height: 200px; }
+  .tab-btn { padding: 8px 10px; }
+}
 </style>
 </head>
 <body>
@@ -213,6 +231,18 @@ button.btn-danger:hover { background: #7f1d1d; }
     <div class="stat-label">Upload Slots (Active / Max)</div>
     <div class="stat-value" id="uploadSlots">0 / 0</div>
   </div>
+  <div class="stat-card">
+    <div class="stat-label">Verified chunks</div>
+    <div class="stat-value stat-green" id="chunksVerified">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Hash mismatches</div>
+    <div class="stat-value" id="hashMismatches">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Retries</div>
+    <div class="stat-value" id="downloadRetries">0</div>
+  </div>
 </div>
 
 <div class="main-content">
@@ -246,6 +276,7 @@ button.btn-danger:hover { background: #7f1d1d; }
       <div class="piece-map" id="pieceMapGrid"></div>
     </div>
     <div class="tab-content" id="tabContentPeers" style="display: none;">
+      <div id="peerScope" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;"></div>
       <table class="torrents-table" style="font-size: 12px;">
         <thead>
           <tr>
@@ -324,6 +355,7 @@ button.btn-danger:hover { background: #7f1d1d; }
 <script>
 let selectedFileId = null;
 let currentData = null;
+let logsTabOpened = false;
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 1) return '0 B';
@@ -348,7 +380,12 @@ function switchTab(name) {
     document.getElementById('tabContentPeers').style.display = 'block';
   } else if (name === 'logs') {
     document.querySelectorAll('.tab-btn')[2].classList.add('active');
-    document.getElementById('tabContentLogs').style.display = 'block';
+    const logPane = document.getElementById('tabContentLogs');
+    logPane.style.display = 'block';
+    if (!logsTabOpened) {
+      logPane.scrollTop = logPane.scrollHeight;
+      logsTabOpened = true;
+    }
   }
 }
 
@@ -378,6 +415,14 @@ async function refreshData() {
     document.getElementById('totalDown').textContent = formatBytes(data.downloaded_bytes || 0);
     document.getElementById('totalUp').textContent = formatBytes(data.uploaded_bytes || 0);
     document.getElementById('uploadSlots').textContent = `${data.active_upload_slots || 0} / ${data.max_upload_slots || 5}`;
+    const stats = data.stats || {};
+    document.getElementById('chunksVerified').textContent = stats.chunks_verified || 0;
+    const hashMismatches = document.getElementById('hashMismatches');
+    hashMismatches.textContent = stats.hash_mismatches || 0;
+    hashMismatches.style.color = stats.hash_mismatches > 0 ? 'var(--accent-red)' : '';
+    const downloadRetries = document.getElementById('downloadRetries');
+    downloadRetries.textContent = stats.retries || 0;
+    downloadRetries.style.color = stats.retries > 0 ? 'var(--accent-yellow)' : '';
 
     // Torrents
     const tbody = document.getElementById('torrentsBody');
@@ -430,6 +475,7 @@ function selectTorrent(fileId) {
     });
   }
   renderPieceMap();
+  renderPeers();
 }
 
 function renderPieceMap() {
@@ -458,8 +504,23 @@ function renderPieceMap() {
 function renderPeers() {
   const tbody = document.getElementById('peersTableBody');
   if (!currentData) return;
-  const downPeers = currentData.download_peers || [];
+  let downPeers = currentData.download_peers || [];
   const upPeers = currentData.upload_peers || [];
+  const torrents = currentData.torrents || [];
+  const selectedTorrent = torrents.find(t => t.file_id === selectedFileId);
+  const downloadingTorrents = torrents.filter(t => t.mode === 'downloading');
+  const peerScope = document.getElementById('peerScope');
+
+  if (selectedTorrent && torrents.length === 1) {
+    peerScope.textContent = `Peer connections for ${selectedTorrent.file_name}`;
+  } else if (selectedTorrent && downloadingTorrents.length === 1) {
+    if (downloadingTorrents[0].file_id !== selectedFileId) {
+      downPeers = [];
+    }
+    peerScope.textContent = `Download peers are filtered for ${selectedTorrent.file_name}; upload peers are shown unfiltered because their torrent is unavailable.`;
+  } else {
+    peerScope.textContent = 'Showing all active peers because their torrent association is unavailable.';
+  }
   document.getElementById('peerCount').textContent = downPeers.length + upPeers.length;
 
   let html = '';
@@ -494,6 +555,8 @@ function renderPeers() {
 function renderLogs() {
   const consoleEl = document.getElementById('logConsole');
   if (!currentData || !currentData.logs) return;
+  const logPane = document.getElementById('tabContentLogs');
+  const wasNearBottom = logPane.scrollHeight - logPane.scrollTop - logPane.clientHeight < 40;
   let html = '';
   currentData.logs.forEach(line => {
     let cls = '';
@@ -503,7 +566,9 @@ function renderLogs() {
     html += `<div class="log-line ${cls}">${escapeHtml(line)}</div>`;
   });
   consoleEl.innerHTML = html;
-  consoleEl.scrollTop = consoleEl.scrollHeight;
+  if (wasNearBottom) {
+    logPane.scrollTop = logPane.scrollHeight;
+  }
 }
 
 async function controlSwarm(action) {
@@ -663,6 +728,14 @@ void WebUiServer::setup_routes() {
         j["downloaded_bytes"] = status.download.bytes_downloaded;
         j["active_upload_slots"] = status.active_upload_slots;
         j["max_upload_slots"] = node.get_options().max_active_uploads;
+        j["stats"] = {
+            {"chunks_verified", status.download.chunks_verified},
+            {"retries", status.download.retries},
+            {"hash_mismatches", status.download.hash_mismatches},
+            {"duplicate_claims", status.download.duplicate_claims},
+            {"failed_requests", status.download.failed_requests},
+            {"peak_active_peers", status.download.peak_active_peers}
+        };
 
         // Torrents
         json torrents_arr = json::array();
