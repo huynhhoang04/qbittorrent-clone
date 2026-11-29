@@ -92,7 +92,8 @@ cmake --build build -j"$(nproc)"          # sinh build/src/peer/PeerApp, build/s
     --output-dir ./downloads
 ```
 
-Các tuỳ chọn hay dùng (`--help` để xem đủ): `--max-downloads`, `--max-uploads`,
+Các tuỳ chọn hay dùng (`--help` / `-h` để xem đủ; `--version` / `-v` in phiên bản binary):
+`--max-downloads`, `--max-uploads`,
 `--download-limit-mbps` (MiB/s, `0` = không giới hạn), `--pipeline-depth`,
 `--io-timeout-ms`, `--chunk-delay-ms`, `--corrupt-chunks`,
 `--announce-ip`, `--webui --webui-port`, `--tui`, `--exit-after-download`.
@@ -107,7 +108,19 @@ Các tuỳ chọn hay dùng (`--help` để xem đủ): `--max-downloads`, `--ma
 Dashboard hiển thị lưới piece map (mảnh đã xác minh SHA-256), cho phép upload tệp để seed,
 upload `.torrent.json` để tải, và pause/resume.
 
-### 3.3. Export node ra LAN / Internet
+![Web Dashboard](docs/screenshots/webui.png)
+
+### 3.3. Giao diện dòng lệnh (TUI)
+
+Chạy PeerApp với cờ `--tui` để mở giao diện ncurses:
+
+```bash
+./build/src/peer/PeerApp --tui --tracker http://127.0.0.1:8080
+```
+
+![TUI Dashboard](docs/screenshots/tui.png)
+
+### 3.4. Export node ra LAN / Internet
 
 Peer tự dò IP card mạng ra ngoài. Có thể chỉ định thủ công:
 
@@ -122,8 +135,11 @@ Peer tự dò IP card mạng ra ngoài. Có thể chỉ định thủ công:
 ## 4. Kiểm thử và đo hiệu năng
 
 ```bash
-# 50 bài unit + integration test (có tracker/peer thật trên loopback)
+# 48 bài unit + integration test (trên Linux: 47 PASS + 1 SKIP)
 ctest --test-dir build --output-on-failure
+
+# Smoke test cấu hình môi trường và các đường dẫn Web dashboard
+QBT_BUILD_DIR="$PWD/build" python3 scripts/web_smoke.py
 
 # 7 kịch bản demo tự động — in 1 dòng PASS/FAIL cho mỗi kịch bản
 ./scripts/demo_full.sh
@@ -133,6 +149,9 @@ cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release -j"$(nproc)"
 BENCH_CSV=docs/bench/results.csv ./scripts/bench.sh
 ```
+
+Test crash-recovery cần kill/restart tiến trình peer và chỉ hỗ trợ Windows; vì vậy
+nó được đánh dấu SKIP trên Linux.
 
 Kết quả lần chạy trên máy phát triển (8 luồng, tệp 100 MiB, độ trễ 50 ms/mảnh):
 
@@ -238,10 +257,12 @@ Không commit `.env` — chỉ `.env.example` được đưa vào kho.
 │   ├── tracker/    peer_registry, tracker_server, main
 │   └── peer/       peer_node, download_manager, upload_server, state_manager,
 │                   database, file_manager, tracker_client, tui, web_ui, main
-├── tests/          12 tệp, 50 bài (functional / concurrency / fault / invalid-data / env)
+├── tests/          12 tệp, 48 bài (functional / concurrency / fault / invalid-data / env;
+│                   test crash-recovery được SKIP trên Linux vì chỉ hỗ trợ Windows)
 ├── scripts/        demo_full, bench, inject_fault, start_peer, start_tracker, generate_test_file
 ├── deploy/         Dockerfile.peer, Dockerfile.tracker, docker-compose.yml
-├── docs/           report.pdf, plan/ (kiến trúc, vấn đề phân tán, milestones)
+├── docs/           report.pdf, plan/ (kiến trúc, vấn đề phân tán, milestones),
+│                   screenshots/ (ảnh chụp TUI và Web dashboard)
 └── .env.example
 ```
 
@@ -253,7 +274,7 @@ Không commit `.env` — chỉ `.env.example` được đưa vào kho.
 | --- | --- | --- | --- |
 | Hoàng Văn Huynh — B23DCDT131 | [@huynhhoang04](https://github.com/huynhhoang04) | Tracker service (registry, HTTP API, tracker client); M4 peer networking (upload server, download manager, state manager, CLI); Web UI; CI + demo hardening | Issues #1–#8, #21; PR #25, #26 |
 | Nguyễn Gia Bách — B23DCVT042 | [@giaback](https://github.com/giaback) | M5 tải song song đa nguồn, connection limiting / choking, full-duplex, concurrency tests; M6 chịu lỗi, tự động hóa demo, TUI ncurses | Issues #9–#14; PR #19, #21 |
-| Nguyễn Hữu Trường — B23DCVT424 | [@TruongNguyen2703](https://github.com/TruongNguyen2703) | Docker/Compose, sửa crash tracker, ASan + profiling + dọn mã nguồn, README / .env.example / final test / release tag | Issues #15, #16, #18; PR #22, #23, #24 |
+| Nguyễn Hữu Trường — B23DCVT424 | [@TruongNguyen2703](https://github.com/TruongNguyen2703) | Docker/Compose, sửa crash tracker, ASan + profiling + dọn mã nguồn, README / .env.example / final test / release tag | Issues #15, #16, #18, #27, #28, #29; PR #22, #23, #24 |
 
 Chi tiết phân công theo cột mốc và bảng đóng góp ở mục 2 của báo cáo.
 
