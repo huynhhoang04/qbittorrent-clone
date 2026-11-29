@@ -1,3 +1,7 @@
+#ifndef APP_VERSION
+#define APP_VERSION "1.0.0"
+#endif
+
 #include <bits/stdc++.h>
 #include <csignal>
 #include "env.hpp"
@@ -7,6 +11,18 @@
 using namespace std;
 
 static TrackerServer* g_server = nullptr;
+
+namespace {
+
+void print_usage(const char* program) {
+    cout << "Usage: " << program << " [options]\n"
+         << "Options:\n"
+         << "  -p, --port <port>        Listening port (default: TRACKER_PORT or 8080)\n"
+         << "  -v, --version            Show version information\n"
+         << "  -h, --help               Show this help\n";
+}
+
+} // namespace
 
 void handle_signal(int signum) {
     Logger log;
@@ -22,7 +38,13 @@ int main(int argc, char* argv[]) {
 
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
-        if ((arg == "--port" || arg == "-p") && i + 1 < argc) {
+        if (arg == "--version" || arg == "-v") {
+            cout << "TrackerApp " << APP_VERSION << "\n";
+            return 0;
+        } else if (arg == "--help" || arg == "-h") {
+            print_usage(argv[0]);
+            return 0;
+        } else if ((arg == "--port" || arg == "-p") && i + 1 < argc) {
             try {
                 port = stoi(argv[++i]);
             } catch (...) {

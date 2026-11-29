@@ -1,3 +1,7 @@
+#ifndef APP_VERSION
+#define APP_VERSION "1.0.0"
+#endif
+
 #include <bits/stdc++.h>
 #include <csignal>
 #include <cstdlib>
@@ -75,6 +79,7 @@ namespace
         cout << "  --webui                  Enable the web browser dashboard (default port 8081)\n";
         cout << "  --webui-port <port>      Port for the web dashboard (default: 8081)\n";
         cout << "  --help, -h               Show this help\n";
+        cout << "  --version, -v            Show version information\n";
     }
 
 } // namespace
@@ -211,6 +216,11 @@ int main(int argc, char *argv[])
         {
             parsed_options.webui_port = stoi(next_value("--webui-port"));
             parsed_options.enable_webui = true;
+        }
+        else if (arg == "--version" || arg == "-v")
+        {
+            cout << "PeerApp " << APP_VERSION << "\n";
+            return 0;
         }
         else if (arg == "--help" || arg == "-h")
         {

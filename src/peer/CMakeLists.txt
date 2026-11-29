@@ -60,4 +60,5 @@ target_include_directories(PeerLib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/header)
 target_include_directories(PeerLib PUBLIC ${CURSES_INCLUDE_DIRS})
 
 add_executable(PeerApp src/main.cpp)
+target_compile_definitions(PeerApp PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(PeerApp PRIVATE PeerLib CommonLib Threads::Threads)

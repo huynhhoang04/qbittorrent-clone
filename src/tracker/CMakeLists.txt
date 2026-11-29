@@ -34,4 +34,5 @@ endif()
 target_include_directories(TrackerLib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/header)
 
 add_executable(TrackerApp src/main.cpp)
+target_compile_definitions(TrackerApp PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(TrackerApp PRIVATE TrackerLib CommonLib)
